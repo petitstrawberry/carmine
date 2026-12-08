@@ -29,6 +29,7 @@
       # Scarlet artifacts, for Scarlet images to compose:
       #
       #   scarlet-aarch64  bin/carmine
+      #   scarlet-riscv64  bin/carmine
       packages = lib.genAttrs systems (
         system:
         let
@@ -44,24 +45,27 @@
               ./carmine
             ];
           };
+          scarlet =
+            arch: target:
+            scarlet-rust-nix.lib.buildRustPackage {
+              inherit pkgs src target;
+              name = "carmine-scarlet-${arch}";
+              cargoHash = "sha256-bBotVkV5vL4m4y33QL2ZC1F2HMcbZLRjSD5p+E+Lyqo=";
+              # The ring fork generates its C headers only in a Git checkout,
+              # which a vendored Git source no longer is.
+              vendorFixup = ''
+                for ring in $vendor/source-git-*/ring-*; do touch "$ring/.git"; done
+              '';
+              package = "carmine";
+              bins = [ "carmine" ];
+              postInstall = ''
+                install -Dm644 ${src}/LICENSE $out/share/licenses/carmine/LICENSE
+              '';
+            };
         in
         {
-          scarlet-aarch64 = scarlet-rust-nix.lib.buildRustPackage {
-            inherit pkgs src;
-            name = "carmine-scarlet-aarch64";
-            target = "aarch64-unknown-scarlet";
-            cargoHash = "sha256-bBotVkV5vL4m4y33QL2ZC1F2HMcbZLRjSD5p+E+Lyqo=";
-            # The ring fork generates its C headers only in a Git checkout,
-            # which a vendored Git source no longer is.
-            vendorFixup = ''
-              for ring in $vendor/source-git-*/ring-*; do touch "$ring/.git"; done
-            '';
-            package = "carmine";
-            bins = [ "carmine" ];
-            postInstall = ''
-              install -Dm644 ${src}/LICENSE $out/share/licenses/carmine/LICENSE
-            '';
-          };
+          scarlet-aarch64 = scarlet "aarch64" "aarch64-unknown-scarlet";
+          scarlet-riscv64 = scarlet "riscv64" "riscv64gc-unknown-scarlet";
         }
       );
     };
